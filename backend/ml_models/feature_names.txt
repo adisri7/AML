@@ -1,0 +1,1 @@
+amount,hour_of_day,day_of_week,account_age_days,transaction_frequency,avg_transaction_amount,is_international,num_recipients

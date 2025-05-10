@@ -1,0 +1,13 @@
+{
+  "anomaly_detection": {
+    "accuracy": 0.9919999837875366,
+    "auc": 0.8297732472419739,
+    "precision": 0.0,
+    "recall": 0.0,
+    "training_date": "2025-05-05 17:23:45"
+  },
+  "risk_scoring": {
+    "mean_absolute_error": 0.0028107771649956703,
+    "training_date": "2025-05-05 17:23:45"
+  }
+}

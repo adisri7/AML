@@ -1,0 +1,8 @@
+flask
+tensorflow
+numpy
+Werkzeug
+requests
+protobuf
+tensorboard
+tensorflow-io-gcs-filesystem
