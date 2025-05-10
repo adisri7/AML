@@ -1,6 +1,7 @@
 
 import { Button } from "@/components/ui/button";
 import { ArrowRight } from "lucide-react";
+import { Link } from "react-router-dom";
 
 const Hero = () => {
   return (
@@ -18,12 +19,17 @@ const Hero = () => {
               </p>
             </div>
             <div className="flex flex-col sm:flex-row gap-4">
-              <Button className="bg-aml-600 hover:bg-aml-700 text-white text-lg px-8 py-6">
-                Request Demo
+              <Button asChild className="bg-aml-600 hover:bg-aml-700 text-white text-lg px-8 py-6">
+                <Link to="/auth/login">
+                  Get Started
+                  <ArrowRight className="ml-2 h-4 w-4" />
+                </Link>
               </Button>
-              <Button variant="outline" className="group border-aml-500 text-aml-700 hover:bg-aml-50 text-lg px-8 py-6">
-                Learn More
-                <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+              <Button asChild variant="outline" className="group border-aml-500 text-aml-700 hover:bg-aml-50 text-lg px-8 py-6">
+                <Link to="/dashboard">
+                  Learn More
+                  <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+                </Link>
               </Button>
             </div>
             <div className="flex items-center space-x-4 text-sm text-gray-500">

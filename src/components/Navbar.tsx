@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Menu, X } from "lucide-react";
+import { Link } from "react-router-dom";
 
 const Navbar = () => {
   const [isScrolled, setIsScrolled] = useState(false);
@@ -31,28 +32,28 @@ const Navbar = () => {
       <div className="container mx-auto px-6 lg:px-8">
         <div className="flex items-center justify-between py-4">
           <div className="flex items-center">
-            <a href="#" className="flex items-center">
+            <Link to="/" className="flex items-center">
               <span className="text-2xl font-bold text-aml-900">AML</span>
               <span className="text-2xl font-bold text-aml-500">Shield</span>
-            </a>
+            </Link>
           </div>
 
           {/* Desktop Navigation */}
           <nav className="hidden md:flex items-center space-x-8">
-            <a href="#features" className="text-sm font-medium text-gray-700 hover:text-aml-600 transition-colors">
-              Features
-            </a>
-            <a href="#how-it-works" className="text-sm font-medium text-gray-700 hover:text-aml-600 transition-colors">
-              How It Works
-            </a>
-            <a href="#testimonials" className="text-sm font-medium text-gray-700 hover:text-aml-600 transition-colors">
-              Testimonials
-            </a>
-            <Button variant="outline" className="border-aml-500 text-aml-700 hover:bg-aml-50">
-              Login
-            </Button>
-            <Button className="bg-aml-600 hover:bg-aml-700 text-white">
-              Request Demo
+            <Link to="/dashboard" className="text-sm font-medium text-gray-700 hover:text-aml-600 transition-colors">
+              Dashboard
+            </Link>
+            <Link to="/transactions" className="text-sm font-medium text-gray-700 hover:text-aml-600 transition-colors">
+              Transactions
+            </Link>
+            <Link to="/kyc" className="text-sm font-medium text-gray-700 hover:text-aml-600 transition-colors">
+              KYC
+            </Link>
+            <Link to="/alerts" className="text-sm font-medium text-gray-700 hover:text-aml-600 transition-colors">
+              Alerts
+            </Link>
+            <Button variant="outline" asChild className="border-aml-500 text-aml-700 hover:bg-aml-50">
+              <Link to="/auth/login">Login</Link>
             </Button>
           </nav>
 
@@ -72,33 +73,37 @@ const Navbar = () => {
         {isMobileMenuOpen && (
           <nav className="md:hidden py-4 border-t">
             <div className="flex flex-col space-y-4">
-              <a
-                href="#features"
+              <Link
+                to="/dashboard"
                 className="px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded"
                 onClick={() => setIsMobileMenuOpen(false)}
               >
-                Features
-              </a>
-              <a
-                href="#how-it-works"
+                Dashboard
+              </Link>
+              <Link
+                to="/transactions"
                 className="px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded"
                 onClick={() => setIsMobileMenuOpen(false)}
               >
-                How It Works
-              </a>
-              <a
-                href="#testimonials"
+                Transactions
+              </Link>
+              <Link
+                to="/kyc"
                 className="px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded"
                 onClick={() => setIsMobileMenuOpen(false)}
               >
-                Testimonials
-              </a>
+                KYC
+              </Link>
+              <Link
+                to="/alerts"
+                className="px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded"
+                onClick={() => setIsMobileMenuOpen(false)}
+              >
+                Alerts
+              </Link>
               <div className="flex flex-col space-y-2 pt-2 border-t">
-                <Button variant="outline" className="w-full border-aml-500 text-aml-700 hover:bg-aml-50">
-                  Login
-                </Button>
-                <Button className="w-full bg-aml-600 hover:bg-aml-700 text-white">
-                  Request Demo
+                <Button variant="outline" asChild className="w-full border-aml-500 text-aml-700 hover:bg-aml-50">
+                  <Link to="/auth/login">Login</Link>
                 </Button>
               </div>
             </div>
