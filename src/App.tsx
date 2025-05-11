@@ -7,10 +7,12 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 
-// New page imports
+// Page imports
 import Dashboard from "./pages/Dashboard";
 import TransactionsList from "./pages/Transactions/TransactionsList";
 import TransactionDetails from "./pages/Transactions/TransactionDetails";
+import CreateTransaction from "./pages/Transactions/CreateTransaction";
+import TransactionStats from "./pages/Transactions/TransactionStats";
 import KYCManagement from "./pages/KYC/KYCManagement";
 import AlertsList from "./pages/Alerts/AlertsList";
 import Login from "./pages/Auth/Login";
@@ -32,6 +34,8 @@ const App = () => (
           
           {/* Transaction routes */}
           <Route path="/transactions" element={<TransactionsList />} />
+          <Route path="/transactions/create" element={<CreateTransaction />} />
+          <Route path="/transactions/stats" element={<TransactionStats />} />
           <Route path="/transactions/:id" element={<TransactionDetails />} />
           
           {/* KYC routes */}
