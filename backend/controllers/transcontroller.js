@@ -1,7 +1,9 @@
 import { User } from "../models/user.js";
 import { Transaction } from "../models/transactions.js";
+import { Alert } from "../models/alert.js"; // Make sure Alert is imported
 import { mlservice } from "../services/mlservice.js";
 import { blockchainservice } from "../services/blockchainservice.js";
+
 export const getTransactions=async(req,res)=>{
   try{
     const { page = 1, limit = 10, status, startDate, endDate, minAmount, maxAmount, sortBy = 'timestamp', sortOrder = 'desc' } = req.query;
@@ -268,10 +270,26 @@ export const getTransactionStats =async (req,res)=>{
         }
       }
     ]);
+    
     const statusStats = statusCounts.reduce((acc, curr) => {
       acc[curr._id] = curr.count;
       return acc;
     }, {});
+    
+    // Get risk distribution
+    const riskDistribution = await Transaction.aggregate([
+      {
+        $bucket: {
+          groupBy: "$riskScore",
+          boundaries: [0, 0.3, 0.6, 0.8, 1.01],
+          default: "Other",
+          output: {
+            count: { $sum: 1 }
+          }
+        }
+      }
+    ]);
+    
     const formattedRiskDistribution = [
       { name: 'Low Risk (0-0.3)', count: (riskDistribution[0] || { count: 0 }).count },
       { name: 'Medium Risk (0.3-0.6)', count: (riskDistribution[1] || { count: 0 }).count },
