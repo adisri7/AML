@@ -13,6 +13,7 @@ class blockchainService{
         this.networkId=await this.web3.eth.net.getId();
         const contractAddress = process.env.CONTRACT_ADDRESS;
         this.amlContract=new this.web3.eth.Contract(contractABI,contractAddress)
+        console.log(this.amlContract);
         console.log('Blockchain service initialized');
         return true;
         }catch(err){

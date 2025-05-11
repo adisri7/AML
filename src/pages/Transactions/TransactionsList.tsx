@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Search, Filter } from "lucide-react";
@@ -177,8 +176,7 @@ const TransactionsList = () => {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Navbar />
-      <main className="container mx-auto px-6 pt-32 pb-16">
+      <main className="container mx-auto px-6 pt-8 pb-16">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
           <div>
             <h1 className="text-3xl font-bold text-aml-900">Transactions</h1>
@@ -199,9 +197,8 @@ const TransactionsList = () => {
             <Button 
               variant="outline" 
               onClick={() => setShowFilters(!showFilters)}
-              className="flex items-center gap-2"
             >
-              <Filter className="h-4 w-4" />
+              <Filter className="mr-2 h-4 w-4" />
               Filters
             </Button>
           </div>

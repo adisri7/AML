@@ -1,10 +1,9 @@
-
-import { useState } from "react";
-import Navbar from "@/components/Navbar";
+import { useState, useEffect } from "react";
 import Footer from "@/components/Footer";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery } from "@tanstack/react-query";
+import { transactionsAPI } from "@/lib/api";
 import { 
   PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, 
   CartesianGrid, Tooltip, Legend, ResponsiveContainer, LineChart, Line 
@@ -30,19 +29,8 @@ interface TransactionStats {
 }
 
 const fetchTransactionStats = async (): Promise<TransactionStats> => {
-  const response = await fetch("/api/transactions/stats", {
-    method: "GET",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    credentials: "include",
-  });
-  
-  if (!response.ok) {
-    throw new Error("Failed to fetch transaction statistics");
-  }
-  
-  return response.json();
+  const response = await transactionsAPI.getTransactionStats();
+  return response.data;
 };
 
 const COLORS = ["#10B981", "#F59E0B", "#EF4444", "#6366F1"];
@@ -61,13 +49,15 @@ const TransactionStats = () => {
     queryFn: fetchTransactionStats,
   });
 
-  if (isError) {
-    toast({
-      title: "Error",
-      description: `Failed to load statistics: ${(error as Error).message}`,
-      variant: "destructive",
-    });
-  }
+  useEffect(() => {
+    if (isError) {
+      toast({
+        title: "Error",
+        description: `Failed to load statistics: ${(error as Error).message}`,
+        variant: "destructive",
+      });
+    }
+  }, [isError, error, toast]);
 
   // Format status data for pie chart
   const getStatusData = () => {
@@ -83,8 +73,7 @@ const TransactionStats = () => {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Navbar />
-      <main className="container mx-auto px-6 pt-32 pb-16">
+      <main className="container mx-auto px-6 pt-8 pb-16">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-aml-900">Transaction Analytics</h1>
           <p className="text-gray-600">

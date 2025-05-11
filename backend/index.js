@@ -14,7 +14,9 @@ import {mlRoutes} from './routes/mlRoutes.js';
 const app=express();
 app.use(cors({
   origin: 'http://localhost:8080',
-  credentials: true
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
 }));
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({extended:true}))

@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { FileCheck, Upload, Search, Filter, Eye, Check, X } from "lucide-react";
@@ -108,8 +107,7 @@ const KYCManagement = () => {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Navbar />
-      <main className="container mx-auto px-6 pt-32 pb-16">
+      <main className="container mx-auto px-6 pt-8 pb-16">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
           <div>
             <h1 className="text-3xl font-bold text-aml-900">KYC Management</h1>

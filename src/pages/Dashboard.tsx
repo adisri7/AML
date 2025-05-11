@@ -1,17 +1,74 @@
-
-import { useState } from "react";
-import Navbar from "@/components/Navbar";
+import { useState, useEffect } from "react";
 import Footer from "@/components/Footer";
 import { Card } from "@/components/ui/card";
 import { BarChart2, TrendingUp, AlertCircle, Users } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { transactionsAPI, alertsAPI, kycAPI } from "@/lib/api";
+import {
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+} from "recharts";
 
 const Dashboard = () => {
-  const [loading, setLoading] = useState(false);
+  const { data: transactions, isLoading: transactionsLoading } = useQuery({
+    queryKey: ["transactions"],
+    queryFn: () => transactionsAPI.getTransactions({ limit: 100 }),
+  });
+
+  const { data: alerts, isLoading: alertsLoading } = useQuery({
+    queryKey: ["alerts"],
+    queryFn: () => alertsAPI.getAlerts({ limit: 100 }),
+  });
+
+  const { data: kycData, isLoading: kycLoading } = useQuery({
+    queryKey: ["kyc"],
+    queryFn: () => kycAPI.getPendingVerifications(),
+  });
+
+  const getTransactionData = () => {
+    if (!transactions?.data?.transactions) return [];
+    
+    const last7Days = Array.from({ length: 7 }, (_, i) => {
+      const date = new Date();
+      date.setDate(date.getDate() - i);
+      return date.toISOString().split('T')[0];
+    }).reverse();
+
+    return last7Days.map(date => ({
+      date,
+      amount: transactions.data.transactions
+        .filter(t => t.timestamp.startsWith(date))
+        .reduce((sum, t) => sum + t.amount, 0),
+    }));
+  };
+
+  const getAlertDistribution = () => {
+    if (!alerts?.data?.alerts) return [];
+    
+    const distribution = alerts.data.alerts.reduce((acc, alert) => {
+      acc[alert.severity] = (acc[alert.severity] || 0) + 1;
+      return acc;
+    }, {});
+
+    return Object.entries(distribution).map(([severity, count]) => ({
+      name: severity,
+      value: count,
+    }));
+  };
+
+  const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042'];
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Navbar />
-      <main className="container mx-auto px-6 pt-32 pb-16">
+      <main className="container mx-auto px-6 pt-8 pb-16">
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-aml-900">Dashboard</h1>
           <p className="text-gray-600">Overview of your AML compliance metrics</p>
@@ -19,10 +76,30 @@ const Dashboard = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           {[
-            { title: "Active Alerts", value: "24", icon: <AlertCircle className="h-8 w-8 text-amber-500" />, change: "+12%" },
-            { title: "Suspicious Activities", value: "7", icon: <AlertCircle className="h-8 w-8 text-red-500" />, change: "-3%" },
-            { title: "KYC Pending", value: "15", icon: <Users className="h-8 w-8 text-blue-500" />, change: "+5%" },
-            { title: "Risk Score", value: "Medium", icon: <TrendingUp className="h-8 w-8 text-purple-500" />, change: "Stable" },
+            {
+              title: "Active Alerts",
+              value: alerts?.data?.alerts.filter(a => !a.read).length || 0,
+              icon: <AlertCircle className="h-8 w-8 text-amber-500" />,
+              change: "+12%",
+            },
+            {
+              title: "Suspicious Activities",
+              value: transactions?.data?.transactions.filter(t => t.riskScore > 0.7).length || 0,
+              icon: <AlertCircle className="h-8 w-8 text-red-500" />,
+              change: "-3%",
+            },
+            {
+              title: "KYC Pending",
+              value: kycData?.data?.length || 0,
+              icon: <Users className="h-8 w-8 text-blue-500" />,
+              change: "+5%",
+            },
+            {
+              title: "Risk Score",
+              value: "Medium",
+              icon: <TrendingUp className="h-8 w-8 text-purple-500" />,
+              change: "Stable",
+            },
           ].map((stat, index) => (
             <Card key={index} className="p-6 shadow-md">
               <div className="flex items-start justify-between mb-4">
@@ -42,14 +119,41 @@ const Dashboard = () => {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <Card className="p-6 shadow-md h-80">
             <h3 className="font-semibold text-lg mb-4 text-aml-900">Transaction Overview</h3>
-            <div className="h-64 flex items-center justify-center">
-              <div className="text-gray-400">Transaction chart will appear here</div>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={getTransactionData()}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="date" />
+                  <YAxis />
+                  <Tooltip />
+                  <Line type="monotone" dataKey="amount" stroke="#8884d8" />
+                </LineChart>
+              </ResponsiveContainer>
             </div>
           </Card>
+
           <Card className="p-6 shadow-md h-80">
             <h3 className="font-semibold text-lg mb-4 text-aml-900">Alert Distribution</h3>
-            <div className="h-64 flex items-center justify-center">
-              <div className="text-gray-400">Alert distribution chart will appear here</div>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={getAlertDistribution()}
+                    cx="50%"
+                    cy="50%"
+                    labelLine={false}
+                    outerRadius={80}
+                    fill="#8884d8"
+                    dataKey="value"
+                    label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                  >
+                    {getAlertDistribution().map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
             </div>
           </Card>
         </div>

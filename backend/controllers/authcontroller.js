@@ -10,10 +10,10 @@ export const register=async (req,res)=>{
     }
     const salt=await bcrypt.genSalt(10);
     const hashedPassword=await bcrypt.hash(password,salt);
-    let userRole = 'client'
-    if(role && req.user && req.user.role === 'admin'){
-        userRole = role;
-    }
+    
+    // Allow role selection during registration (for development only)
+    const userRole = role || 'client';
+    
     const user = new User({
         fullName,
         email,
