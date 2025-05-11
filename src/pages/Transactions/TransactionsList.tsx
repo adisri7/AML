@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "@/components/Navbar";
@@ -108,6 +107,17 @@ const TransactionsList = () => {
     queryFn: () => fetchTransactions(page, limit, status, startDate, endDate, minAmount, maxAmount, sortBy, sortOrder),
   });
 
+  // Move error toast to useEffect to prevent render-time calls
+  useEffect(() => {
+    if (isError) {
+      toast({
+        title: "Error",
+        description: `Failed to load transactions: ${(error as Error).message}`,
+        variant: "destructive",
+      });
+    }
+  }, [isError, error, toast]);
+
   const handleFilterChange = () => {
     setPage(1); // Reset to first page when filters change
     refetch();
@@ -164,14 +174,6 @@ const TransactionsList = () => {
       transaction.receiverEmail?.toLowerCase().includes(searchString)
     );
   });
-
-  if (isError) {
-    toast({
-      title: "Error",
-      description: `Failed to load transactions: ${(error as Error).message}`,
-      variant: "destructive",
-    });
-  }
 
   return (
     <div className="min-h-screen bg-gray-50">
