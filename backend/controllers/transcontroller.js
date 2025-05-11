@@ -1,7 +1,9 @@
 import { User } from "../models/user.js";
 import { Transaction } from "../models/transactions.js";
+import { Alert } from "../models/alert.js"; // Make sure Alert is imported
 import { mlservice } from "../services/mlservice.js";
 import { blockchainservice } from "../services/blockchainservice.js";
+
 export const getTransactions=async(req,res)=>{
   try{
     const { page = 1, limit = 10, status, startDate, endDate, minAmount, maxAmount, sortBy = 'timestamp', sortOrder = 'desc' } = req.query;
@@ -64,9 +66,8 @@ export const getTransactions=async(req,res)=>{
         console.error("Error fetching transactions:", error);
         res.status(500).json({ message: "Server error" });
     }
-   
-
 }
+
 export const getTransactionById=async(req,res)=>{
       try{
         const transaction=await Transaction.findById(req.params.id)
@@ -109,12 +110,12 @@ export const getTransactionById=async(req,res)=>{
     
     res.json(formattedTransaction);
 
-      }catch(err){
+      }catch(error){
         console.error('Get transaction by ID error:', error);
         res.status(500).json({ message: 'Error retrieving transaction' });
-
       }
 }
+
 export const createTransaction=async(req,res)=>{
   try{
     const { receiverId, amount, currency, description } = req.body;
@@ -172,7 +173,7 @@ export const createTransaction=async(req,res)=>{
         await newTransaction.save();
       }catch(err){
         console.error('Blockchain recording failed:', err);
-// Set to null if blockchain recording fails
+        // Set to null if blockchain recording fails
       }
       res.status(201).json({
         message: 'Transaction created successfully',
@@ -190,13 +191,13 @@ export const createTransaction=async(req,res)=>{
         requiresReview: analysisResult.requiresReview
       });
   
-
   }catch(err){
     console.error('Create transaction error:', err);
     res.status(500).json({ message: 'Error creating transaction' });
   }
 }
-export const getUserTransactions =async (req,res)=>{
+
+export const getUserTransactions = async (req,res) => {
   try{
     const {userId}=req.params;
     const { page = 1, limit = 10, sortBy = 'timestamp', sortOrder = 'desc' } = req.query;
@@ -255,9 +256,10 @@ export const getUserTransactions =async (req,res)=>{
     res.status(500).json({ message: 'Error retrieving user transactions' });
   }
 }
-export const getTransactionStats =async (req,res)=>{
+
+export const getTransactionStats = async (req,res) => {
   try{
-  const totalTransactions = await Transaction.countDocuments();
+    const totalTransactions = await Transaction.countDocuments();
     
     // Get count by status
     const statusCounts = await Transaction.aggregate([
@@ -268,10 +270,26 @@ export const getTransactionStats =async (req,res)=>{
         }
       }
     ]);
+    
     const statusStats = statusCounts.reduce((acc, curr) => {
       acc[curr._id] = curr.count;
       return acc;
     }, {});
+    
+    // Get risk distribution
+    const riskDistribution = await Transaction.aggregate([
+      {
+        $bucket: {
+          groupBy: "$riskScore",
+          boundaries: [0, 0.3, 0.6, 0.8, 1.01],
+          default: "Other",
+          output: {
+            count: { $sum: 1 }
+          }
+        }
+      }
+    ]);
+    
     const formattedRiskDistribution = [
       { name: 'Low Risk (0-0.3)', count: (riskDistribution[0] || { count: 0 }).count },
       { name: 'Medium Risk (0.3-0.6)', count: (riskDistribution[1] || { count: 0 }).count },
@@ -326,9 +344,10 @@ export const getTransactionStats =async (req,res)=>{
     res.status(500).json({ message: 'Error retrieving transaction stats' }); 
   }
 }
-export const verifyBlockchainIntegrity =async (req,res)=>{
+
+export const verifyBlockchainIntegrity = async (req,res) => {
   try{
-    const {id}=req.params;
+    const {id} = req.params;
     const transaction = await Transaction.findById(id);
     if (!transaction) {
       return res.status(404).json({ message: 'Transaction not found' });
@@ -337,7 +356,7 @@ export const verifyBlockchainIntegrity =async (req,res)=>{
     if (!transaction.blockchainHash) {
       return res.status(400).json({ message: 'This transaction is not recorded on the blockchain' });
     }
-    const verificationResult=await blockchainservice.verifyTransactionIntegrity(id);
+    const verificationResult = await blockchainservice.verifyTransactionIntegrity(id);
     res.json({
       transactionId: id,
       verified: verificationResult.verified,
@@ -351,6 +370,5 @@ export const verifyBlockchainIntegrity =async (req,res)=>{
   }catch(err){
     console.error('Verify blockchain integrity error:', err);
     res.status(500).json({ message: 'Error verifying transaction integrity' });
-
   }
 }
