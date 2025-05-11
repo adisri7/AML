@@ -167,7 +167,7 @@ export const createTransaction=async(req,res)=>{
       
       await newTransaction.save();
       try{
-        const blockchainHash=await blockchainService.recordTransaction(newTransaction);
+        const blockchainHash=await blockchainservice.recordTransaction(newTransaction);
         newTransaction.blockchainHash=blockchainHash;
         await newTransaction.save();
       }catch(err){

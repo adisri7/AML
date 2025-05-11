@@ -1,29 +1,109 @@
-
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
-import { FileCheck, Upload, Search, Filter } from "lucide-react";
+import { FileCheck, Upload, Search, Filter, Eye, Check, X } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import axios from "axios";
+import { toast } from "react-hot-toast";
+
+interface KYCData {
+  _id: string;
+  userId: string;
+  userFullName: string;
+  userEmail: string;
+  idType: string;
+  idNumber: string;
+  dateOfBirth: string;
+  nationality: string;
+  address: string;
+  createdAt: string;
+  verificationStatus: 'pending' | 'approved' | 'rejected';
+  verificationNotes?: string;
+  idDocumentUrl: string;
+  addressProofUrl: string;
+  selfieUrl: string;
+}
 
 const KYCManagement = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState("pending");
-  
-  // Mock KYC data
-  const kycData = {
-    pending: [
-      { id: 1, customer: "John Smith", submissionDate: "2025-05-05", documentType: "Passport" },
-      { id: 2, customer: "Sarah Johnson", submissionDate: "2025-05-04", documentType: "Driver's License" },
-      { id: 3, customer: "Michael Brown", submissionDate: "2025-05-03", documentType: "ID Card" },
-    ],
-    verified: [
-      { id: 4, customer: "Emily Davis", verifiedDate: "2025-05-01", documentType: "Passport" },
-      { id: 5, customer: "David Wilson", verifiedDate: "2025-04-29", documentType: "Driver's License" },
-    ],
-    rejected: [
-      { id: 6, customer: "Lisa Thompson", rejectedDate: "2025-05-02", documentType: "ID Card", reason: "Document expired" },
-    ]
+  const [kycData, setKycData] = useState<{
+    pending: KYCData[];
+    verified: KYCData[];
+    rejected: KYCData[];
+  }>({
+    pending: [],
+    verified: [],
+    rejected: []
+  });
+  const [loading, setLoading] = useState(true);
+  const [selectedKYC, setSelectedKYC] = useState<KYCData | null>(null);
+  const [rejectionReason, setRejectionReason] = useState("");
+
+  useEffect(() => {
+    fetchKYCData();
+  }, [activeTab]);
+
+  const fetchKYCData = async () => {
+    try {
+      setLoading(true);
+      const response = await axios.get(`http://localhost:5000/api/kyc/pending-verifications`);
+      setKycData(prev => ({
+        ...prev,
+        [activeTab]: response.data
+      }));
+    } catch (error) {
+      toast.error("Failed to fetch KYC data");
+      console.error("Error fetching KYC data:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleApprove = async (kycId: string) => {
+    try {
+      await axios.post(`http://localhost:5000/api/kyc/verify/${kycId}`, {
+        status: 'approved'
+      });
+      toast.success("KYC approved successfully");
+      fetchKYCData();
+    } catch (error) {
+      toast.error("Failed to approve KYC");
+      console.error("Error approving KYC:", error);
+    }
+  };
+
+  const handleReject = async (kycId: string) => {
+    if (!rejectionReason) {
+      toast.error("Please provide a rejection reason");
+      return;
+    }
+    try {
+      await axios.post(`http://localhost:5000/api/kyc/verify/${kycId}`, {
+        status: 'rejected',
+        notes: rejectionReason
+      });
+      toast.success("KYC rejected successfully");
+      setRejectionReason("");
+      setSelectedKYC(null);
+      fetchKYCData();
+    } catch (error) {
+      toast.error("Failed to reject KYC");
+      console.error("Error rejecting KYC:", error);
+    }
+  };
+
+  const viewDocument = async (url: string) => {
+    try {
+      const response = await axios.get(url, { responseType: 'blob' });
+      const blob = new Blob([response.data]);
+      const fileUrl = window.URL.createObjectURL(blob);
+      window.open(fileUrl);
+    } catch (error) {
+      toast.error("Failed to view document");
+      console.error("Error viewing document:", error);
+    }
   };
 
   return (
@@ -68,9 +148,9 @@ const KYCManagement = () => {
                 Pending ({kycData.pending.length})
               </button>
               <button
-                onClick={() => setActiveTab("verified")}
+                onClick={() => setActiveTab("approved")}
                 className={`py-4 px-1 border-b-2 font-medium text-sm ${
-                  activeTab === "verified"
+                  activeTab === "approved"
                     ? "border-aml-600 text-aml-600"
                     : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
                 }`}
@@ -91,52 +171,187 @@ const KYCManagement = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {activeTab === "pending" && kycData.pending.map((item) => (
-            <Card key={item.id} className="overflow-hidden">
-              <div className="p-6">
-                <h3 className="font-semibold text-lg">{item.customer}</h3>
-                <div className="text-sm text-gray-500 mt-1">Document: {item.documentType}</div>
-                <div className="text-sm text-gray-500">Submitted: {item.submissionDate}</div>
-                <div className="mt-4 flex gap-2">
-                  <Button className="bg-green-600 hover:bg-green-700 flex-1">Approve</Button>
-                  <Button variant="outline" className="flex-1">Reject</Button>
+        {loading ? (
+          <div className="flex justify-center items-center h-64">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-aml-600"></div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {activeTab === "pending" && kycData.pending.map((item) => (
+              <Card key={item._id} className="overflow-hidden">
+                <div className="p-6">
+                  <h3 className="font-semibold text-lg">{item.userFullName}</h3>
+                  <div className="text-sm text-gray-500 mt-1">Email: {item.userEmail}</div>
+                  <div className="text-sm text-gray-500">ID Type: {item.idType}</div>
+                  <div className="text-sm text-gray-500">ID Number: {item.idNumber}</div>
+                  <div className="text-sm text-gray-500">Nationality: {item.nationality}</div>
+                  <div className="mt-4 flex flex-col gap-2">
+                    <Button 
+                      variant="outline" 
+                      className="w-full"
+                      onClick={() => viewDocument(item.idDocumentUrl)}
+                    >
+                      <Eye className="mr-2 h-4 w-4" />
+                      View ID Document
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      className="w-full"
+                      onClick={() => viewDocument(item.addressProofUrl)}
+                    >
+                      <Eye className="mr-2 h-4 w-4" />
+                      View Address Proof
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      className="w-full"
+                      onClick={() => viewDocument(item.selfieUrl)}
+                    >
+                      <Eye className="mr-2 h-4 w-4" />
+                      View Selfie
+                    </Button>
+                    <div className="flex gap-2 mt-2">
+                      <Button 
+                        className="bg-green-600 hover:bg-green-700 flex-1"
+                        onClick={() => handleApprove(item._id)}
+                      >
+                        <Check className="mr-2 h-4 w-4" />
+                        Approve
+                      </Button>
+                      <Button 
+                        variant="outline" 
+                        className="flex-1"
+                        onClick={() => setSelectedKYC(item)}
+                      >
+                        <X className="mr-2 h-4 w-4" />
+                        Reject
+                      </Button>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </Card>
-          ))}
+              </Card>
+            ))}
 
-          {activeTab === "verified" && kycData.verified.map((item) => (
-            <Card key={item.id} className="overflow-hidden">
-              <div className="p-6">
-                <div className="flex justify-between items-start">
-                  <h3 className="font-semibold text-lg">{item.customer}</h3>
-                  <span className="bg-green-100 text-green-800 text-xs px-2 py-1 rounded-full">Verified</span>
+            {activeTab === "approved" && kycData.verified.map((item) => (
+              <Card key={item._id} className="overflow-hidden">
+                <div className="p-6">
+                  <div className="flex justify-between items-start">
+                    <h3 className="font-semibold text-lg">{item.userFullName}</h3>
+                    <span className="bg-green-100 text-green-800 text-xs px-2 py-1 rounded-full">Verified</span>
+                  </div>
+                  <div className="text-sm text-gray-500 mt-1">Email: {item.userEmail}</div>
+                  <div className="text-sm text-gray-500">ID Type: {item.idType}</div>
+                  <div className="text-sm text-gray-500">Verified: {new Date(item.createdAt).toLocaleDateString()}</div>
+                  <div className="mt-4 flex flex-col gap-2">
+                    <Button 
+                      variant="outline" 
+                      className="w-full"
+                      onClick={() => viewDocument(item.idDocumentUrl)}
+                    >
+                      <Eye className="mr-2 h-4 w-4" />
+                      View ID Document
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      className="w-full"
+                      onClick={() => viewDocument(item.addressProofUrl)}
+                    >
+                      <Eye className="mr-2 h-4 w-4" />
+                      View Address Proof
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      className="w-full"
+                      onClick={() => viewDocument(item.selfieUrl)}
+                    >
+                      <Eye className="mr-2 h-4 w-4" />
+                      View Selfie
+                    </Button>
+                  </div>
                 </div>
-                <div className="text-sm text-gray-500 mt-1">Document: {item.documentType}</div>
-                <div className="text-sm text-gray-500">Verified: {item.verifiedDate}</div>
-                <Button variant="outline" className="mt-4 w-full">View Details</Button>
-              </div>
-            </Card>
-          ))}
+              </Card>
+            ))}
 
-          {activeTab === "rejected" && kycData.rejected.map((item) => (
-            <Card key={item.id} className="overflow-hidden">
-              <div className="p-6">
-                <div className="flex justify-between items-start">
-                  <h3 className="font-semibold text-lg">{item.customer}</h3>
-                  <span className="bg-red-100 text-red-800 text-xs px-2 py-1 rounded-full">Rejected</span>
+            {activeTab === "rejected" && kycData.rejected.map((item) => (
+              <Card key={item._id} className="overflow-hidden">
+                <div className="p-6">
+                  <div className="flex justify-between items-start">
+                    <h3 className="font-semibold text-lg">{item.userFullName}</h3>
+                    <span className="bg-red-100 text-red-800 text-xs px-2 py-1 rounded-full">Rejected</span>
+                  </div>
+                  <div className="text-sm text-gray-500 mt-1">Email: {item.userEmail}</div>
+                  <div className="text-sm text-gray-500">ID Type: {item.idType}</div>
+                  <div className="text-sm text-gray-500">Rejected: {new Date(item.createdAt).toLocaleDateString()}</div>
+                  <div className="mt-2 p-2 bg-red-50 text-red-700 text-sm rounded">
+                    Reason: {item.verificationNotes}
+                  </div>
+                  <div className="mt-4 flex flex-col gap-2">
+                    <Button 
+                      variant="outline" 
+                      className="w-full"
+                      onClick={() => viewDocument(item.idDocumentUrl)}
+                    >
+                      <Eye className="mr-2 h-4 w-4" />
+                      View ID Document
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      className="w-full"
+                      onClick={() => viewDocument(item.addressProofUrl)}
+                    >
+                      <Eye className="mr-2 h-4 w-4" />
+                      View Address Proof
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      className="w-full"
+                      onClick={() => viewDocument(item.selfieUrl)}
+                    >
+                      <Eye className="mr-2 h-4 w-4" />
+                      View Selfie
+                    </Button>
+                  </div>
                 </div>
-                <div className="text-sm text-gray-500 mt-1">Document: {item.documentType}</div>
-                <div className="text-sm text-gray-500">Rejected: {item.rejectedDate}</div>
-                <div className="mt-2 p-2 bg-red-50 text-red-700 text-sm rounded">
-                  Reason: {item.reason}
-                </div>
-                <Button className="mt-4 w-full bg-aml-600 hover:bg-aml-700">Request New Document</Button>
+              </Card>
+            ))}
+          </div>
+        )}
+
+        {/* Rejection Modal */}
+        {selectedKYC && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4">
+            <div className="bg-white rounded-lg p-6 max-w-md w-full">
+              <h3 className="text-lg font-semibold mb-4">Reject KYC Verification</h3>
+              <p className="text-sm text-gray-600 mb-4">
+                Please provide a reason for rejecting the KYC verification for {selectedKYC.userFullName}
+              </p>
+              <textarea
+                className="w-full p-2 border rounded-md mb-4"
+                rows={4}
+                placeholder="Enter rejection reason..."
+                value={rejectionReason}
+                onChange={(e) => setRejectionReason(e.target.value)}
+              />
+              <div className="flex justify-end gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setSelectedKYC(null);
+                    setRejectionReason("");
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  className="bg-red-600 hover:bg-red-700"
+                  onClick={() => handleReject(selectedKYC._id)}
+                >
+                  Reject
+                </Button>
               </div>
-            </Card>
-          ))}
-        </div>
+            </div>
+          </div>
+        )}
       </main>
       <Footer />
     </div>

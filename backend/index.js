@@ -12,7 +12,10 @@ import cookieParser from 'cookie-parser';
 import {mlRoutes} from './routes/mlRoutes.js';
 
 const app=express();
-app.use(cors());
+app.use(cors({
+  origin: 'http://localhost:8080',
+  credentials: true
+}));
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({extended:true}))
 app.use(cookieParser());
