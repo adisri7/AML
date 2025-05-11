@@ -48,7 +48,11 @@ export const authAPI = {
 
 // KYC API
 export const kycAPI = {
-  submitKYC: (data: any) => api.post('/kyc/submit', data),
+  submitKYC: (data: FormData) => api.post('/kyc/submit', data, {
+    headers: {
+      'Content-Type': 'multipart/form-data',
+    },
+  }),
   getKYCStatus: () => api.get('/kyc/status'),
   getPendingVerifications: () => api.get('/kyc/pending-verifications'),
   verifyKYC: (id: string, data: any) => api.post(`/kyc/verify/${id}`, data),

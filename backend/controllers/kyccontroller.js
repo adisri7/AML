@@ -1,9 +1,13 @@
 import path from "path";
+import { fileURLToPath } from 'url';
 import { User } from "../models/user.js";
 import fs from "fs";
 import crypto from 'crypto'
 import { KYC } from "../models/kyc.js";
 import { blockchainservice } from "../services/blockchainservice.js";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 export const getkycstatus=async(req,res)=>{
     try{
@@ -71,60 +75,69 @@ export const submitKyc =async(req,res)=>{
           if(!user){
             return res.status(404).json({message:'User not found'})
           }
-          const uploadDir=path.join(__dirname,'../uploads/kyc',userId);     
-           // Save uploaded files
-    const idDocumentPath = path.join(uploadDir, 'id_document' + path.extname(req.files.idDocument[0].originalname));
-    const addressProofPath = path.join(uploadDir, 'address_proof' + path.extname(req.files.addressProof[0].originalname));
-    const selfiePath = path.join(uploadDir, 'selfie' + path.extname(req.files.selfie[0].originalname)); 
-    fs.writeFileSync(idDocumentPath, req.files.idDocument[0].buffer);
-    fs.writeFileSync(addressProofPath, req.files.addressProof[0].buffer);
-    fs.writeFileSync(selfiePath, req.files.selfie[0].buffer);
-    const idDocumentHash=crypto.createHash('sha256').update(req.files.idDocument[0].buffer).digest('hex');
-    const addressProofHash=crypto.createHash('sha256').update(req.files.addressProof[0].buffer).digest('hex');
-       // Prepare KYC data
-       const kycData = {
-         userId,
-        idType,
-        idNumber,
-        idDocumentHash,
-        addressProofHash,
-        dateOfBirth: new Date(dateOfBirth),
-        nationality,
-        residenceAddress: `${address}, ${city}, ${postalCode}, ${country}`,
-        verificationStatus: 'pending'
-      };
-      let kyc;
-      if(user.kycData){
-        kyc=await KYC.findByIdAndUpdate(user.kycData,kycData,{new:true});
 
-      }else{
-        
-            // Create new KYC
-            kyc = new KYC(kycData);
-            await kyc.save();
-            
-            // Update user with KYC reference
-            user.kycData = kyc._id;
+          // Create upload directory
+          const uploadDir = path.join(__dirname, '../uploads/kyc', userId);
+          fs.mkdirSync(uploadDir, { recursive: true });
+
+          // Save uploaded files
+          const idDocumentPath = path.join(uploadDir, 'id_document' + path.extname(req.files.idDocument[0].originalname));
+          const addressProofPath = path.join(uploadDir, 'address_proof' + path.extname(req.files.addressProof[0].originalname));
+          const selfiePath = path.join(uploadDir, 'selfie' + path.extname(req.files.selfie[0].originalname));
+
+          // Write files using the buffer from multer memory storage
+          fs.writeFileSync(idDocumentPath, req.files.idDocument[0].buffer);
+          fs.writeFileSync(addressProofPath, req.files.addressProof[0].buffer);
+          fs.writeFileSync(selfiePath, req.files.selfie[0].buffer);
+
+          // Create hashes from the buffers
+          const idDocumentHash = crypto.createHash('sha256').update(req.files.idDocument[0].buffer).digest('hex');
+          const addressProofHash = crypto.createHash('sha256').update(req.files.addressProof[0].buffer).digest('hex');
           
-      }
-       // Update user KYC status and name
-    user.kycStatus = 'pending';
-    user.fullName = fullName; // Update user's full name from KYC
-    await user.save();
-    try{
-        const combinedHash=crypto.createHash('sha256').update(idDocumentHash + addressProofHash).digest('hex');
-        const blockchainTxHash =await blockchainservice.registerKYC(userId,combinedHash);
-        kyc.blockchainVerification=blockchainTxHash;
-        await kyc.save();
-    }catch(blockchainError){
-        console.error('Blockchain verification error:', blockchainError);
-        return res.status(500).json({ message: 'Error verifying KYC on blockchain' });
-    }
-    res.status(201).json({
-        message: 'KYC information submitted successfully',
-        status: 'pending',
-        kycId: kyc._id
-      });
+          // Prepare KYC data
+          const kycData = {
+            userId,
+           idType,
+           idNumber,
+           idDocumentHash,
+           addressProofHash,
+           dateOfBirth: new Date(dateOfBirth),
+           nationality,
+           residenceAddress: `${address}, ${city}, ${postalCode}, ${country}`,
+           verificationStatus: 'pending'
+         };
+         let kyc;
+         if(user.kycData){
+           kyc=await KYC.findByIdAndUpdate(user.kycData,kycData,{new:true});
+
+         }else{
+            
+             // Create new KYC
+             kyc = new KYC(kycData);
+             await kyc.save();
+             
+             // Update user with KYC reference
+             user.kycData = kyc._id;
+           
+         }
+          // Update user KYC status and name
+       user.kycStatus = 'pending';
+       user.fullName = fullName; // Update user's full name from KYC
+       await user.save();
+       try{
+           const combinedHash=crypto.createHash('sha256').update(idDocumentHash + addressProofHash).digest('hex');
+           const blockchainTxHash =await blockchainservice.registerKYC(userId,combinedHash);
+           kyc.blockchainVerification=blockchainTxHash;
+           await kyc.save();
+       }catch(blockchainError){
+           console.error('Blockchain verification error:', blockchainError);
+           return res.status(500).json({ message: 'Error verifying KYC on blockchain' });
+       }
+       res.status(201).json({
+           message: 'KYC information submitted successfully',
+           status: 'pending',
+           kycId: kyc._id
+         });
     }catch(err){
         console.error('Submit KYC error:', err);
         res.status(500).json({ message: 'Error submitting KYC' });

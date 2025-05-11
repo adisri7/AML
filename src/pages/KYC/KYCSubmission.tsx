@@ -11,11 +11,15 @@ import { kycAPI } from "@/lib/api";
 import { Upload, FileCheck } from "lucide-react";
 
 const kycSchema = z.object({
+  fullName: z.string().min(1, "Full name is required"),
   idType: z.string().min(1, "ID type is required"),
   idNumber: z.string().min(1, "ID number is required"),
   dateOfBirth: z.string().min(1, "Date of birth is required"),
   nationality: z.string().min(1, "Nationality is required"),
   address: z.string().min(1, "Address is required"),
+  city: z.string().min(1, "City is required"),
+  country: z.string().min(1, "Country is required"),
+  postalCode: z.string().min(1, "Postal code is required"),
 });
 
 const KYCSubmission = () => {
@@ -28,11 +32,15 @@ const KYCSubmission = () => {
   const form = useForm({
     resolver: zodResolver(kycSchema),
     defaultValues: {
+      fullName: "",
       idType: "",
       idNumber: "",
       dateOfBirth: "",
       nationality: "",
       address: "",
+      city: "",
+      country: "",
+      postalCode: "",
     },
   });
 
@@ -49,20 +57,31 @@ const KYCSubmission = () => {
     setLoading(true);
     try {
       const formData = new FormData();
+      
+      // Append files with correct field names
       formData.append("idDocument", idDocument);
       formData.append("addressProof", addressProof);
       formData.append("selfie", selfie);
+      
+      // Append form values
       Object.keys(values).forEach(key => {
         formData.append(key, values[key]);
       });
 
-      await kycAPI.submitKYC(formData);
+      const response = await kycAPI.submitKYC(formData);
       
       toast({
         title: "KYC Submitted",
         description: "Your KYC documents have been submitted for verification",
       });
-    } catch (error) {
+
+      // Reset form and file states
+      form.reset();
+      setIdDocument(null);
+      setAddressProof(null);
+      setSelfie(null);
+    } catch (error: any) {
+      console.error('KYC submission error:', error);
       toast({
         variant: "destructive",
         title: "Submission Failed",
@@ -80,6 +99,20 @@ const KYCSubmission = () => {
         
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <FormField
+              control={form.control}
+              name="fullName"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Full Name</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Enter your full name" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
             <FormField
               control={form.control}
               name="idType"
@@ -150,9 +183,51 @@ const KYCSubmission = () => {
               name="address"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Address</FormLabel>
+                  <FormLabel>Street Address</FormLabel>
                   <FormControl>
-                    <Input placeholder="Enter full address" {...field} />
+                    <Input placeholder="Enter street address" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="city"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>City</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Enter city" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="country"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Country</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Enter country" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="postalCode"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Postal Code</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Enter postal code" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
