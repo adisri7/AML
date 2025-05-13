@@ -300,3 +300,30 @@ export const getBlockchainVerificationStatus =async(req,res)=>{
     res.status(500).json({ message: 'Error checking blockchain verification status' });
   }
 }
+export const getAllVerifications = async (req, res) => {
+  try {
+    const allKycs = await KYC.find().populate('userId', 'fullName email');
+    const formattedVerifications = allKycs.map(kyc => ({
+      _id: kyc._id,
+      userId: kyc.userId._id,
+      userFullName: kyc.userId.fullName,
+      userEmail: kyc.userId.email,
+      idType: kyc.idType,
+      idNumber: kyc.idNumber,
+      dateOfBirth: kyc.dateOfBirth,
+      nationality: kyc.nationality,
+      address: kyc.residenceAddress,
+      createdAt: kyc.createdAt,
+      verificationStatus: kyc.verificationStatus,
+      verificationNotes: kyc.verificationNotes,
+      idDocumentUrl: `/api/kyc/document/${kyc.userId._id}/idDocument`,
+      addressProofUrl: `/api/kyc/document/${kyc.userId._id}/addressProof`,
+      selfieUrl: `/api/kyc/document/${kyc.userId._id}/selfie`,
+    }));
+    
+    res.json(formattedVerifications);
+  } catch (err) {
+    console.error('Get all verifications error:', err);
+    res.status(500).json({ message: 'Error retrieving verifications' });
+  }
+};

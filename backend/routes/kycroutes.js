@@ -1,7 +1,7 @@
 import express from 'express';
 import { multer1 } from '../middlewares/multerconfig.js';
 import { authenticatecookie, authorizeRoles } from '../middlewares/authmiddleware.js';
-import { getBlockchainVerificationStatus, getDocument, getkycstatus, getPendingVerifications, submitKyc, verifyKyc } from '../controllers/kyccontroller.js';
+import { getBlockchainVerificationStatus, getDocument, getkycstatus, getPendingVerifications, submitKyc, verifyKyc, getAllVerifications } from '../controllers/kyccontroller.js';
 const router=express.Router();
 router.get('/status/:userId',authenticatecookie,getkycstatus);
 router.post('/submit',authenticatecookie,multer1.fields([
@@ -23,6 +23,11 @@ router.post('/verify/:id',
     authenticatecookie,
     authorizeRoles(['admin', 'compliance_officer']),
    getBlockchainVerificationStatus
+  );
+  router.get('/all-verifications',
+    authenticatecookie,
+    authorizeRoles(['admin', 'compliance_officer']),
+    getAllVerifications
   );
   export const kycrouter=router;
   

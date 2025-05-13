@@ -44,12 +44,12 @@ export const getAlerts = async(req,res)=>{
        .populate('userId', 'fullName email')
        .populate('assignedTo', 'fullName email')
        .exec();
-       const totalerts=await Alert.countDocuments(filter)
+       const totalAlerts=await Alert.countDocuments(filter)
        res.json({
         alert,
         totalPages: Math.ceil(totalAlerts / limit),
         currentPage: Number(page),
-        totalerts
+        totalAlerts
       });
 
     }catch(err){
