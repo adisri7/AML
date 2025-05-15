@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +19,7 @@ const Login = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
-  const { login } = useAuth();
+  const { login, user } = useAuth();
   
   const form = useForm({
     resolver: zodResolver(loginSchema),
@@ -29,27 +29,27 @@ const Login = () => {
     }
   });
 
+  // Redirect if already logged in
+  useEffect(() => {
+    if (user) {
+      const from = location.state?.from?.pathname || "/dashboard";
+      navigate(from, { replace: true });
+    }
+  }, [user, navigate, location]);
+
   const onSubmit = async (values) => {
+    if (loading) return; // Prevent multiple submissions
     setLoading(true);
     
     try {
       await login(values.email, values.password);
-      
-      // Get the redirect path from location state or default to dashboard
-      const from = location.state?.from?.pathname || "/dashboard";
-      navigate(from, { replace: true });
-      
-      toast({
-        title: "Welcome back!",
-        description: "You have successfully logged in.",
-      });
+      // Navigation will be handled by the useEffect above
     } catch (error) {
       toast({
         variant: "destructive",
         title: "Login Failed",
         description: error.message || "Could not log in. Please try again.",
       });
-    } finally {
       setLoading(false);
     }
   };
@@ -83,7 +83,12 @@ const Login = () => {
                   <FormItem>
                     <FormLabel>Email</FormLabel>
                     <FormControl>
-                      <Input type="email" placeholder="Email Address" {...field} />
+                      <Input 
+                        type="email" 
+                        placeholder="Email Address" 
+                        {...field} 
+                        disabled={loading}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -97,7 +102,12 @@ const Login = () => {
                   <FormItem>
                     <FormLabel>Password</FormLabel>
                     <FormControl>
-                      <Input type="password" placeholder="Password" {...field} />
+                      <Input 
+                        type="password" 
+                        placeholder="Password" 
+                        {...field} 
+                        disabled={loading}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

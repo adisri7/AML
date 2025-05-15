@@ -3,26 +3,42 @@ import { useToast } from "@/hooks/use-toast";
 import { kycAPI } from "@/lib/api";
 import { Card } from "@/components/ui/card";
 import { AlertCircle, CheckCircle, XCircle, Clock } from "lucide-react";
+import { useAuth } from "@/lib/auth-context";
 
 interface KYCStatus {
   status: 'pending' | 'approved' | 'rejected';
+  userId: string;
+  fullName: string;
+  email: string;
+  dateOfBirth?: string;
+  nationality?: string;
+  idType?: string;
+  idNumber?: string;
+  address?: string;
+  verificationDate?: string;
   verificationNotes?: string;
-  submittedAt: string;
-  verifiedAt?: string;
+  idDocumentUrl?: string;
+  addressProofUrl?: string;
+  selfieUrl?: string;
 }
 
 const KYCStatus = () => {
   const [status, setStatus] = useState<KYCStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
+  const { user } = useAuth();
 
   useEffect(() => {
-    fetchKYCStatus();
-  }, []);
+    if (user) {
+      fetchKYCStatus();
+    }
+  }, [user]);
 
   const fetchKYCStatus = async () => {
+    if (!user) return;
+    
     try {
-      const response = await kycAPI.getKYCStatus();
+      const response = await kycAPI.getKYCStatus(user.id);
       setStatus(response.data);
     } catch (error) {
       toast({

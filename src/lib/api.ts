@@ -21,6 +21,7 @@ api.interceptors.request.use(
     return config;
   },
   (error) => {
+    console.error('Request interceptor error:', error);
     return Promise.reject(error);
   }
 );
@@ -29,10 +30,31 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
-    if (error.response?.status === 401) {
-      // Clear any existing auth state
-      document.cookie = 'token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
-      window.location.href = '/auth/login';
+    if (error.response) {
+      // Handle specific error cases
+      switch (error.response.status) {
+        case 401:
+          // Unauthorized - clear token and redirect to login
+          document.cookie = 'token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+          window.location.href = '/auth/login';
+          break;
+        case 403:
+          // Forbidden - user doesn't have permission
+          console.error('Access forbidden:', error.response.data);
+          break;
+        case 404:
+          // Not found - endpoint doesn't exist
+          console.error('Endpoint not found:', error.config.url);
+          break;
+        default:
+          console.error('API Error:', error.response.data);
+      }
+    } else if (error.request) {
+      // Request was made but no response received
+      console.error('No response received:', error.request);
+    } else {
+      // Error setting up the request
+      console.error('Request setup error:', error.message);
     }
     return Promise.reject(error);
   }
@@ -43,7 +65,7 @@ export const authAPI = {
   register: (data: any) => api.post('/auth/register', data),
   login: (data: any) => api.post('/auth/login', data),
   logout: () => api.post('/auth/logout'),
-  checkAuth: () => api.get('/auth/check'),
+  checkAuth: () => api.get('/auth/current'),
 };
 
 // KYC API
@@ -53,9 +75,11 @@ export const kycAPI = {
       'Content-Type': 'multipart/form-data',
     },
   }),
-  getKYCStatus: () => api.get('/kyc/status'),
+  getKYCStatus: (userId: string) => api.get(`/kyc/status/${userId}`),
   getPendingVerifications: () => api.get('/kyc/pending-verifications'),
+  getAllVerifications: () => api.get('/kyc/all-verifications'),
   verifyKYC: (id: string, data: any) => api.post(`/kyc/verify/${id}`, data),
+  getDocument: (url: string) => api.get(url, { responseType: 'blob' }),
 };
 
 // Transactions API

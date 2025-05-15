@@ -108,11 +108,13 @@ const App = () => {
   return (
     <Router>
       <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <AppContent />
+        <TooltipProvider>
+          <AuthProvider>
+            <AppContent />
+          </AuthProvider>
           <Toaster />
           <Sonner />
-        </AuthProvider>
+        </TooltipProvider>
       </QueryClientProvider>
     </Router>
   );

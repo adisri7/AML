@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/card";
 import { BarChart2, TrendingUp, AlertCircle, Users } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { transactionsAPI, alertsAPI, kycAPI } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
 import {
   LineChart,
   Line,
@@ -18,6 +19,9 @@ import {
 } from "recharts";
 
 const Dashboard = () => {
+  const { user } = useAuth();
+  const isAdminOrCompliance = user?.role === 'admin' || user?.role === 'compliance_officer';
+
   const { data: transactions, isLoading: transactionsLoading } = useQuery({
     queryKey: ["transactions"],
     queryFn: () => transactionsAPI.getTransactions({ limit: 100 }),
@@ -26,11 +30,13 @@ const Dashboard = () => {
   const { data: alerts, isLoading: alertsLoading } = useQuery({
     queryKey: ["alerts"],
     queryFn: () => alertsAPI.getAlerts({ limit: 100 }),
+    enabled: isAdminOrCompliance,
   });
 
   const { data: kycData, isLoading: kycLoading } = useQuery({
     queryKey: ["kyc"],
     queryFn: () => kycAPI.getPendingVerifications(),
+    enabled: isAdminOrCompliance,
   });
 
   const getTransactionData = () => {
@@ -78,21 +84,21 @@ const Dashboard = () => {
           {[
             {
               title: "Active Alerts",
-              value: alerts?.data?.alerts.filter(a => !a.read).length || 0,
+              value: isAdminOrCompliance ? (alerts?.data?.alerts?.filter(a => !a.read).length || 0) : "N/A",
               icon: <AlertCircle className="h-8 w-8 text-amber-500" />,
-              change: "+12%",
+              change: isAdminOrCompliance ? "+12%" : "N/A",
             },
             {
               title: "Suspicious Activities",
-              value: transactions?.data?.transactions.filter(t => t.riskScore > 0.7).length || 0,
+              value: transactions?.data?.transactions?.filter(t => t.riskScore > 0.7).length || 0,
               icon: <AlertCircle className="h-8 w-8 text-red-500" />,
               change: "-3%",
             },
             {
               title: "KYC Pending",
-              value: kycData?.data?.length || 0,
+              value: isAdminOrCompliance ? (kycData?.data?.length || 0) : "N/A",
               icon: <Users className="h-8 w-8 text-blue-500" />,
-              change: "+5%",
+              change: isAdminOrCompliance ? "+5%" : "N/A",
             },
             {
               title: "Risk Score",
@@ -132,30 +138,32 @@ const Dashboard = () => {
             </div>
           </Card>
 
-          <Card className="p-6 shadow-md h-80">
-            <h3 className="font-semibold text-lg mb-4 text-aml-900">Alert Distribution</h3>
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={getAlertDistribution()}
-                    cx="50%"
-                    cy="50%"
-                    labelLine={false}
-                    outerRadius={80}
-                    fill="#8884d8"
-                    dataKey="value"
-                    label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                  >
-                    {getAlertDistribution().map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-          </Card>
+          {isAdminOrCompliance && (
+            <Card className="p-6 shadow-md h-80">
+              <h3 className="font-semibold text-lg mb-4 text-aml-900">Alert Distribution</h3>
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={getAlertDistribution()}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={false}
+                      outerRadius={80}
+                      fill="#8884d8"
+                      dataKey="value"
+                      label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                    >
+                      {getAlertDistribution().map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+            </Card>
+          )}
         </div>
       </main>
       <Footer />

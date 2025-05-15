@@ -3,8 +3,8 @@ import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { FileCheck, Upload, Search, Filter, Eye, Check, X } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import axios from "axios";
 import { toast } from "react-hot-toast";
+import { kycAPI } from "@/lib/api";
 
 interface KYCData {
   _id: string;
@@ -47,11 +47,14 @@ const KYCManagement = () => {
   const fetchKYCData = async () => {
     try {
       setLoading(true);
-      const response = await axios.get(`http://localhost:5000/api/kyc/pending-verifications`);
-      setKycData(prev => ({
-        ...prev,
-        [activeTab]: response.data
-      }));
+      const response = await kycAPI.getAllVerifications();
+      const allVerifications = response.data;
+      
+      setKycData({
+        pending: allVerifications.filter(k => k.verificationStatus === 'pending'),
+        verified: allVerifications.filter(k => k.verificationStatus === 'approved'),
+        rejected: allVerifications.filter(k => k.verificationStatus === 'rejected')
+      });
     } catch (error) {
       toast.error("Failed to fetch KYC data");
       console.error("Error fetching KYC data:", error);
@@ -62,7 +65,7 @@ const KYCManagement = () => {
 
   const handleApprove = async (kycId: string) => {
     try {
-      await axios.post(`http://localhost:5000/api/kyc/verify/${kycId}`, {
+      await kycAPI.verifyKYC(kycId, {
         status: 'approved'
       });
       toast.success("KYC approved successfully");
@@ -79,7 +82,7 @@ const KYCManagement = () => {
       return;
     }
     try {
-      await axios.post(`http://localhost:5000/api/kyc/verify/${kycId}`, {
+      await kycAPI.verifyKYC(kycId, {
         status: 'rejected',
         notes: rejectionReason
       });
@@ -95,7 +98,7 @@ const KYCManagement = () => {
 
   const viewDocument = async (url: string) => {
     try {
-      const response = await axios.get(url, { responseType: 'blob' });
+      const response = await kycAPI.getDocument(url);
       const blob = new Blob([response.data]);
       const fileUrl = window.URL.createObjectURL(blob);
       window.open(fileUrl);

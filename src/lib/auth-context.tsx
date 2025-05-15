@@ -15,7 +15,6 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<void>;
   register: (userData: RegisterData) => Promise<void>;
   logout: () => Promise<void>;
-  checkAuth: () => Promise<void>;
 }
 
 interface RegisterData {
@@ -35,12 +34,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const checkAuth = async () => {
     try {
       const response = await authAPI.checkAuth();
-      setUser(response.data.user);
-    } catch (error) {
+      if (response.data?.user) {
+        setUser(response.data.user);
+        localStorage.setItem('user', JSON.stringify(response.data.user));
+      } else {
+        setUser(null);
+        localStorage.removeItem('user');
+        document.cookie = 'token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+      }
+    } catch (error: any) {
       console.error('Auth check failed:', error);
       setUser(null);
-      // Clear any existing auth state
-      document.cookie = 'token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+      localStorage.removeItem('user');
+      if (error.response?.status === 401 || error.response?.status === 403) {
+        document.cookie = 'token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+      }
     } finally {
       setLoading(false);
     }
@@ -49,9 +57,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = async (email: string, password: string) => {
     try {
       const response = await authAPI.login({ email, password });
-      setUser(response.data.user);
-      navigate('/dashboard');
+      if (response.data?.user) {
+        setUser(response.data.user);
+        localStorage.setItem('user', JSON.stringify(response.data.user));
+        return response.data.user;
+      } else {
+        throw new Error('Invalid response from server');
+      }
     } catch (error: any) {
+      console.error('Login failed:', error);
       throw new Error(error.response?.data?.message || 'Login failed');
     }
   };
@@ -59,8 +73,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const register = async (userData: RegisterData) => {
     try {
       const response = await authAPI.register(userData);
-      setUser(response.data.user);
-      navigate('/dashboard');
+      if (response.data?.user) {
+        setUser(response.data.user);
+        localStorage.setItem('user', JSON.stringify(response.data.user));
+        return response.data.user;
+      } else {
+        throw new Error('Invalid response from server');
+      }
     } catch (error: any) {
       throw new Error(error.response?.data?.message || 'Registration failed');
     }
@@ -69,21 +88,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = async () => {
     try {
       await authAPI.logout();
-      setUser(null);
-      // Clear any existing auth state
-      document.cookie = 'token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
-      navigate('/auth/login');
     } catch (error) {
       console.error('Logout failed:', error);
+    } finally {
+      setUser(null);
+      localStorage.removeItem('user');
+      document.cookie = 'token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+      navigate('/auth/login');
     }
   };
 
+  // Initialize auth state only once on mount
   useEffect(() => {
-    checkAuth();
-  }, []);
+    const initializeAuth = async () => {
+      const storedUser = localStorage.getItem('user');
+      if (storedUser) {
+        try {
+          const parsedUser = JSON.parse(storedUser);
+          setUser(parsedUser);
+          // Only check auth if we have a stored user
+          await checkAuth();
+        } catch (e) {
+          console.error('Failed to parse stored user:', e);
+          localStorage.removeItem('user');
+          setUser(null);
+        }
+      } else {
+        setLoading(false);
+      }
+    };
+
+    initializeAuth();
+  }, []); // Empty dependency array ensures this only runs once
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, checkAuth }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   );
