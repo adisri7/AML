@@ -1,18 +1,4 @@
-
-export const contractABI=[
-	{
-		"inputs": [
-			{
-				"internalType": "address",
-				"name": "_admin",
-				"type": "address"
-			}
-		],
-		"name": "addAdmin",
-		"outputs": [],
-		"stateMutability": "nonpayable",
-		"type": "function"
-	},
+export const contractABI = [
 	{
 		"inputs": [],
 		"stateMutability": "nonpayable",
@@ -95,75 +81,6 @@ export const contractABI=[
 		"type": "event"
 	},
 	{
-		"inputs": [
-			{
-				"internalType": "string",
-				"name": "_transactionId",
-				"type": "string"
-			},
-			{
-				"internalType": "string",
-				"name": "_senderId",
-				"type": "string"
-			},
-			{
-				"internalType": "string",
-				"name": "_receiverId",
-				"type": "string"
-			},
-			{
-				"internalType": "uint256",
-				"name": "_amount",
-				"type": "uint256"
-			},
-			{
-				"internalType": "uint256",
-				"name": "_timestamp",
-				"type": "uint256"
-			},
-			{
-				"internalType": "uint8",
-				"name": "_riskScore",
-				"type": "uint8"
-			}
-		],
-		"name": "recordTransaction",
-		"outputs": [],
-		"stateMutability": "nonpayable",
-		"type": "function"
-	},
-	{
-		"inputs": [
-			{
-				"internalType": "string",
-				"name": "_userId",
-				"type": "string"
-			},
-			{
-				"internalType": "string",
-				"name": "_kycHash",
-				"type": "string"
-			}
-		],
-		"name": "registerKYC",
-		"outputs": [],
-		"stateMutability": "nonpayable",
-		"type": "function"
-	},
-	{
-		"inputs": [
-			{
-				"internalType": "address",
-				"name": "_admin",
-				"type": "address"
-			}
-		],
-		"name": "removeAdmin",
-		"outputs": [],
-		"stateMutability": "nonpayable",
-		"type": "function"
-	},
-	{
 		"anonymous": false,
 		"inputs": [
 			{
@@ -209,30 +126,12 @@ export const contractABI=[
 	{
 		"inputs": [
 			{
-				"internalType": "string",
-				"name": "_transactionId",
-				"type": "string"
-			},
-			{
-				"internalType": "uint8",
-				"name": "_newRiskScore",
-				"type": "uint8"
+				"internalType": "address",
+				"name": "_admin",
+				"type": "address"
 			}
 		],
-		"name": "updateTransactionRiskScore",
-		"outputs": [],
-		"stateMutability": "nonpayable",
-		"type": "function"
-	},
-	{
-		"inputs": [
-			{
-				"internalType": "string",
-				"name": "_userId",
-				"type": "string"
-			}
-		],
-		"name": "verifyKYC",
+		"name": "addAdmin",
 		"outputs": [],
 		"stateMutability": "nonpayable",
 		"type": "function"
@@ -433,6 +332,75 @@ export const contractABI=[
 		"inputs": [
 			{
 				"internalType": "string",
+				"name": "_transactionId",
+				"type": "string"
+			},
+			{
+				"internalType": "string",
+				"name": "_senderId",
+				"type": "string"
+			},
+			{
+				"internalType": "string",
+				"name": "_receiverId",
+				"type": "string"
+			},
+			{
+				"internalType": "uint256",
+				"name": "_amount",
+				"type": "uint256"
+			},
+			{
+				"internalType": "uint256",
+				"name": "_timestamp",
+				"type": "uint256"
+			},
+			{
+				"internalType": "uint8",
+				"name": "_riskScore",
+				"type": "uint8"
+			}
+		],
+		"name": "recordTransaction",
+		"outputs": [],
+		"stateMutability": "nonpayable",
+		"type": "function"
+	},
+	{
+		"inputs": [
+			{
+				"internalType": "string",
+				"name": "_userId",
+				"type": "string"
+			},
+			{
+				"internalType": "string",
+				"name": "_kycHash",
+				"type": "string"
+			}
+		],
+		"name": "registerKYC",
+		"outputs": [],
+		"stateMutability": "nonpayable",
+		"type": "function"
+	},
+	{
+		"inputs": [
+			{
+				"internalType": "address",
+				"name": "_admin",
+				"type": "address"
+			}
+		],
+		"name": "removeAdmin",
+		"outputs": [],
+		"stateMutability": "nonpayable",
+		"type": "function"
+	},
+	{
+		"inputs": [
+			{
+				"internalType": "string",
 				"name": "",
 				"type": "string"
 			}
@@ -477,5 +445,37 @@ export const contractABI=[
 		],
 		"stateMutability": "view",
 		"type": "function"
+	},
+	{
+		"inputs": [
+			{
+				"internalType": "string",
+				"name": "_transactionId",
+				"type": "string"
+			},
+			{
+				"internalType": "uint8",
+				"name": "_newRiskScore",
+				"type": "uint8"
+			}
+		],
+		"name": "updateTransactionRiskScore",
+		"outputs": [],
+		"stateMutability": "nonpayable",
+		"type": "function"
+	},
+	{
+		"inputs": [
+			{
+				"internalType": "string",
+				"name": "_userId",
+				"type": "string"
+			}
+		],
+		"name": "verifyKYC",
+		"outputs": [],
+		"stateMutability": "nonpayable",
+		"type": "function"
 	}
 ]
+

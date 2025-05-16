@@ -7,7 +7,7 @@ import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { transactionsAPI } from "@/lib/api";
+import { transactionsAPI, mlAPI } from "@/lib/api";
 import { ArrowRight } from "lucide-react";
 
 const transactionSchema = z.object({
@@ -34,11 +34,32 @@ const CreateTransaction = () => {
   const onSubmit = async (values: any) => {
     setLoading(true);
     try {
-      await transactionsAPI.createTransaction(values);
-      toast({
-        title: "Transaction Created",
-        description: "Your transaction has been submitted successfully",
+      // First, get ML prediction
+      const mlPrediction = await mlAPI.predictTransaction({
+        amount: Number(values.amount),
+        currency: values.currency,
+        receiverId: values.receiverId,
+        description: values.description,
+        timestamp: new Date().toISOString()
       });
+
+      // Create transaction
+      const transaction = await transactionsAPI.createTransaction(values);
+
+      // If ML service flags the transaction as suspicious
+      if (mlPrediction.requiresReview) {
+        toast({
+          variant: "destructive",
+          title: "Suspicious Transaction Detected",
+          description: "This transaction has been flagged for review. Our compliance team will review it shortly.",
+        });
+      } else {
+        toast({
+          title: "Transaction Created",
+          description: "Your transaction has been submitted successfully",
+        });
+      }
+
       form.reset();
     } catch (error) {
       toast({
@@ -85,7 +106,11 @@ const CreateTransaction = () => {
                         step="0.01"
                         placeholder="0.00"
                         {...field}
-                        onChange={(e) => field.onChange(parseFloat(e.target.value))}
+                        onChange={(e) => {
+                          const value = e.target.value === '' ? 0 : parseFloat(e.target.value);
+                          field.onChange(value);
+                        }}
+                        value={field.value || ''}
                       />
                     </FormControl>
                     <FormMessage />

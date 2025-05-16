@@ -1,13 +1,12 @@
-
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
-import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, FileText, User, Calendar, Check, X } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery } from "@tanstack/react-query";
+import { transactionsAPI } from "@/lib/api";
 
 // Define Transaction type
 interface Transaction {
@@ -41,35 +40,13 @@ interface Alert {
 }
 
 const fetchTransactionById = async (id: string): Promise<Transaction> => {
-  const response = await fetch(`/api/transactions/${id}`, {
-    method: "GET",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    credentials: "include",
-  });
-  
-  if (!response.ok) {
-    throw new Error("Failed to fetch transaction details");
-  }
-  
-  return response.json();
+  const response = await transactionsAPI.getTransaction(id);
+  return response.data;
 };
 
 const verifyBlockchainIntegrity = async (id: string): Promise<any> => {
-  const response = await fetch(`/api/transactions/${id}/verify-blockchain`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    credentials: "include",
-  });
-  
-  if (!response.ok) {
-    throw new Error("Failed to verify blockchain integrity");
-  }
-  
-  return response.json();
+  const response = await transactionsAPI.verifyBlockchain(id);
+  return response.data;
 };
 
 const TransactionDetails = () => {
@@ -149,18 +126,20 @@ const TransactionDetails = () => {
     }
   };
 
-  if (isError) {
-    toast({
-      title: "Error",
-      description: `Failed to load transaction: ${(error as Error).message}`,
-      variant: "destructive",
-    });
-  }
+  // Move error handling to useEffect
+  useEffect(() => {
+    if (isError) {
+      toast({
+        title: "Error",
+        description: `Failed to load transaction: ${(error as Error).message}`,
+        variant: "destructive",
+      });
+    }
+  }, [isError, error, toast]);
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Navbar />
-      <main className="container mx-auto px-6 pt-32 pb-16">
+      <main className="container mx-auto px-6 pt-8 pb-16">
         <div className="mb-8">
           <Button asChild variant="outline" className="mb-4">
             <Link to="/transactions">

@@ -1,57 +1,74 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { Search, Filter, AlertTriangle, ArrowRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { alertsAPI } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
+
+interface Alert {
+  _id: string;
+  alertType: string;
+  severity: 'low' | 'medium' | 'high' | 'critical';
+  description: string;
+  status: 'new' | 'under_investigation' | 'false_positive' | 'confirmed' | 'reported';
+  createdAt: string;
+  transactionId?: {
+    _id: string;
+    amount: number;
+    currency: string;
+    timestamp: string;
+  };
+  userId?: {
+    _id: string;
+    fullName: string;
+    email: string;
+  };
+}
+
+interface AlertsResponse {
+  data: {
+    alerts: Alert[];
+    totalPages: number;
+    currentPage: number;
+    totalAlerts: number;
+  };
+}
 
 const AlertsList = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
-  
-  // Mock alerts data
-  const alerts = [
-    { 
-      id: 1, 
-      title: "Large Transaction Alert",
-      description: "Unusual transaction amount of $50,000 detected",
-      severity: "high",
-      date: "2025-05-09",
-      status: "open"
-    },
-    { 
-      id: 2, 
-      title: "Suspicious Pattern",
-      description: "Multiple small transactions in short time period",
-      severity: "medium",
-      date: "2025-05-08",
-      status: "open"
-    },
-    { 
-      id: 3, 
-      title: "High-Risk Jurisdiction",
-      description: "Transaction with entity in high-risk jurisdiction",
-      severity: "medium",
-      date: "2025-05-07",
-      status: "investigating"
-    },
-    { 
-      id: 4, 
-      title: "Potential Structuring",
-      description: "Series of transactions just under reporting threshold",
-      severity: "high",
-      date: "2025-05-06",
-      status: "closed"
-    },
-  ];
+  const { toast } = useToast();
 
-  const filteredAlerts = filterStatus === "all" 
-    ? alerts 
-    : alerts.filter(alert => alert.status === filterStatus);
+  const { data, isLoading, error } = useQuery<AlertsResponse>({
+    queryKey: ['alerts', filterStatus],
+    queryFn: async () => {
+      const response = await alertsAPI.getAlerts({ 
+        status: filterStatus !== 'all' ? filterStatus : undefined,
+        limit: 50
+      });
+      console.log('Alerts API Response:', response.data);
+      return response.data;
+    }
+  });
 
-  const getSeverityBadge = (severity) => {
+  useEffect(() => {
+    if (error) {
+      console.error('Alerts Error:', error);
+      toast({
+        title: "Error",
+        description: "Failed to load alerts",
+        variant: "destructive"
+      });
+    }
+  }, [error, toast]);
+
+  const getSeverityBadge = (severity: Alert['severity']) => {
     switch (severity) {
       case "high":
+      case "critical":
         return <span className="bg-red-100 text-red-800 text-xs px-2 py-1 rounded-full">High</span>;
       case "medium":
         return <span className="bg-amber-100 text-amber-800 text-xs px-2 py-1 rounded-full">Medium</span>;
@@ -62,18 +79,39 @@ const AlertsList = () => {
     }
   };
 
-  const getStatusBadge = (status) => {
+  const getStatusBadge = (status: Alert['status']) => {
     switch (status) {
-      case "open":
-        return <span className="bg-purple-100 text-purple-800 text-xs px-2 py-1 rounded-full">Open</span>;
-      case "investigating":
+      case "new":
+        return <span className="bg-purple-100 text-purple-800 text-xs px-2 py-1 rounded-full">New</span>;
+      case "under_investigation":
         return <span className="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded-full">Investigating</span>;
-      case "closed":
-        return <span className="bg-gray-100 text-gray-800 text-xs px-2 py-1 rounded-full">Closed</span>;
+      case "false_positive":
+        return <span className="bg-gray-100 text-gray-800 text-xs px-2 py-1 rounded-full">False Positive</span>;
+      case "confirmed":
+        return <span className="bg-red-100 text-red-800 text-xs px-2 py-1 rounded-full">Confirmed</span>;
+      case "reported":
+        return <span className="bg-green-100 text-green-800 text-xs px-2 py-1 rounded-full">Reported</span>;
       default:
         return null;
     }
   };
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric'
+    });
+  };
+
+  const formatAmount = (amount: number, currency: string) => {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: currency
+    }).format(amount);
+  };
+
+  console.log('Current Data:', data);
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -101,51 +139,68 @@ const AlertsList = () => {
               onChange={(e) => setFilterStatus(e.target.value)}
             >
               <option value="all">All Statuses</option>
-              <option value="open">Open</option>
-              <option value="investigating">Investigating</option>
-              <option value="closed">Closed</option>
+              <option value="new">New</option>
+              <option value="under_investigation">Investigating</option>
+              <option value="false_positive">False Positive</option>
+              <option value="confirmed">Confirmed</option>
+              <option value="reported">Reported</option>
             </select>
           </div>
         </div>
 
-        <div className="space-y-4">
-          {filteredAlerts.map((alert) => (
-            <Card key={alert.id} className="overflow-hidden">
-              <div className="p-6">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <div className="flex items-start gap-4">
-                    <div className="p-2 rounded-full bg-red-50">
-                      <AlertTriangle className={`h-6 w-6 ${
-                        alert.severity === 'high' ? 'text-red-500' :
-                        alert.severity === 'medium' ? 'text-amber-500' : 'text-blue-500'
-                      }`} />
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-lg">{alert.title}</h3>
-                      <p className="text-gray-600 mt-1">{alert.description}</p>
-                      <div className="flex gap-2 mt-2">
-                        {getSeverityBadge(alert.severity)}
-                        {getStatusBadge(alert.status)}
-                        <span className="text-xs text-gray-500">{alert.date}</span>
+        {isLoading ? (
+          <div className="flex justify-center items-center h-64">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-aml-600"></div>
+          </div>
+        ) : data?.data?.alerts?.length > 0 ? (
+          <div className="space-y-4">
+            {data.data.alerts.map((alert: Alert) => (
+              <Card key={alert._id} className="overflow-hidden">
+                <div className="p-6">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="flex items-start gap-4">
+                      <div className="p-2 rounded-full bg-red-50">
+                        <AlertTriangle className={`h-6 w-6 ${
+                          alert.severity === 'high' || alert.severity === 'critical' ? 'text-red-500' :
+                          alert.severity === 'medium' ? 'text-amber-500' : 'text-blue-500'
+                        }`} />
+                      </div>
+                      <div>
+                        <h3 className="font-semibold text-lg">{alert.alertType.replace(/_/g, ' ').toUpperCase()}</h3>
+                        <p className="text-gray-600 mt-1">{alert.description}</p>
+                        {alert.transactionId && (
+                          <p className="text-sm text-gray-500 mt-1">
+                            Transaction: {formatAmount(alert.transactionId.amount, alert.transactionId.currency)}
+                          </p>
+                        )}
+                        <div className="flex gap-2 mt-2">
+                          {getSeverityBadge(alert.severity)}
+                          {getStatusBadge(alert.status)}
+                          <span className="text-xs text-gray-500">{formatDate(alert.createdAt)}</span>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button variant="outline" size="sm">
-                      Dismiss
-                    </Button>
-                    <Button asChild className="bg-aml-600 hover:bg-aml-700" size="sm">
-                      <Link to={`/alerts/${alert.id}`}>
-                        Investigate
-                        <ArrowRight className="ml-1 h-3 w-3" />
-                      </Link>
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button variant="outline" size="sm">
+                        Dismiss
+                      </Button>
+                      <Button asChild className="bg-aml-600 hover:bg-aml-700" size="sm">
+                        <Link to={`/alerts/${alert._id}`}>
+                          Investigate
+                          <ArrowRight className="ml-1 h-3 w-3" />
+                        </Link>
+                      </Button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </Card>
-          ))}
-        </div>
+              </Card>
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-12">
+            <p className="text-gray-500">No alerts found</p>
+          </div>
+        )}
       </main>
       <Footer />
     </div>

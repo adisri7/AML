@@ -36,7 +36,7 @@ export const getAlerts = async(req,res)=>{
        }
        const sort = {};
        sort[sortBy] = sortOrder === 'asc' ? 1 : -1;
-       const alert=await Alert.find(filter)
+       const alerts = await Alert.find(filter)
        .sort(sort)
        .limit(limit*1)
        .skip((page-1)*limit)
@@ -44,19 +44,19 @@ export const getAlerts = async(req,res)=>{
        .populate('userId', 'fullName email')
        .populate('assignedTo', 'fullName email')
        .exec();
-       const totalAlerts=await Alert.countDocuments(filter)
+       const totalAlerts = await Alert.countDocuments(filter);
        res.json({
-        alert,
-        totalPages: Math.ceil(totalAlerts / limit),
-        currentPage: Number(page),
-        totalAlerts
+        data: {
+          alerts,
+          totalPages: Math.ceil(totalAlerts / limit),
+          currentPage: Number(page),
+          totalAlerts
+        }
       });
 
     }catch(err){
         console.error('Get alerts error:', err);
         res.status(500).json({ message: 'Error retrieving alerts' });
-
-
     }
 }
 export const getAlertById =async (req,res)=>{
@@ -260,101 +260,114 @@ export const reportSAR =async (req,res)=>{
         res.status(500).json({ message: 'Error submitting SAR report' });
     }
 }
-export const getAlertStats=async (req,res)=>{
-  try{
-  const total=await Alert.countDocuments({});
-  const statusCounts=await Alert.aggregate([
-    {
-      $group: {
-        _id: '$status',
-        count: { $sum: 1 }
+export const getAlertStats = async (req, res) => {
+  try {
+    const total = await Alert.countDocuments({});
+    
+    // Get status counts
+    const statusCounts = await Alert.aggregate([
+      {
+        $group: {
+          _id: '$status',
+          count: { $sum: 1 }
+        }
       }
-    }
-  ])
-  const statusStats=statusCounts.reduce((acc,curr)=>{
-    acc[curr._id]=curr.count;
-    return acc;
-  },{});
-  const severityCounts=await Alert.aggregate([
-    {
-      $group: {
-        _id: '$severity',
-        count: { $sum: 1 }
-      }
-    }
-  ])
-  const severityStats=severityCounts.reduce((acc,curr)=>{
-    acc[curr._id]=curr.count;
-    return acc;
-  },{});
-   const typeCounts=await Alert.aggregate([
-    {
-      $group: {
-        _id: '$alertType',
-        count: { $sum: 1 }
-      }
-    }
-  ])
-  const typeStats=typeCounts.reduce((acc,curr)=>{
-    acc[curr._id]=curr.count;
-    return acc;
-  },{});
-  const sevenDaysAgo =new Date();
-  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-  const recentAlerts=await Alert.countDocuments({
-    createdAt: { $gte: sevenDaysAgo }
-  });
-  const thirtyDaysAgo =new Date();
-  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-  const dailyCounts =await Alert.aggregate([
-    {
-      $match:{
-        createdAt:{$gte:thirtyDaysAgo}
-      }
+    ]);
 
-    },{
-      $group:{
-        _id:{
-          year:{$year:'$createdAt'},
-          month:{$month:'$createdAt'},
-          day:{$dayOfMonth:'$createdAt'}
+    const statusStats = statusCounts.reduce((acc, curr) => {
+      acc[curr._id] = curr.count;
+      return acc;
+    }, {});
+
+    // Get severity counts
+    const severityCounts = await Alert.aggregate([
+      {
+        $group: {
+          _id: '$severity',
+          count: { $sum: 1 }
+        }
+      }
+    ]);
+
+    const severityStats = severityCounts.reduce((acc, curr) => {
+      acc[curr._id] = curr.count;
+      return acc;
+    }, {});
+
+    // Get type counts
+    const typeCounts = await Alert.aggregate([
+      {
+        $group: {
+          _id: '$alertType',
+          count: { $sum: 1 }
+        }
+      }
+    ]);
+
+    const typeStats = typeCounts.reduce((acc, curr) => {
+      acc[curr._id] = curr.count;
+      return acc;
+    }, {});
+
+    // Get recent alerts (last 7 days)
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+    const recentAlerts = await Alert.countDocuments({
+      createdAt: { $gte: sevenDaysAgo }
+    });
+
+    // Get daily counts for last 30 days
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    const dailyCounts = await Alert.aggregate([
+      {
+        $match: {
+          createdAt: { $gte: thirtyDaysAgo }
         }
       },
-      count: { $sum: 1 }
-    },{
-      $sort:{
-        '_id.year':1,
-        '_id.month':1,
-        '_id.day':1
+      {
+        $group: {
+          _id: {
+            year: { $year: '$createdAt' },
+            month: { $month: '$createdAt' },
+            day: { $dayOfMonth: '$createdAt' }
+          },
+          count: { $sum: 1 }
+        }
+      },
+      {
+        $sort: {
+          '_id.year': 1,
+          '_id.month': 1,
+          '_id.day': 1
+        }
       }
-    }
-  ])
+    ]);
 
-  // Format daily counts for chart
-  const formattedDailyCounts = dailyCounts.map(item => ({
-    date: `${item._id.year}-${item._id.month.toString().padStart(2, '0')}-${item._id.day.toString().padStart(2, '0')}`,
-    count: item.count
-  }));
-  
-  res.json({
-    total,
-    new: statusStats.new || 0,
-    investigating: statusStats.under_investigation || 0,
-    reported: statusStats.reported || 0,
-    falsePositive: statusStats.false_positive || 0,
-    confirmed: statusStats.confirmed || 0,
-    statusStats,
-    typeStats,
-    severityStats,
-    recentAlerts,
-    dailyCounts: formattedDailyCounts
-  });
-}
-  catch(err){
+    // Format daily counts for chart
+    const formattedDailyCounts = dailyCounts.map(item => ({
+      date: `${item._id.year}-${item._id.month.toString().padStart(2, '0')}-${item._id.day.toString().padStart(2, '0')}`,
+      count: item.count
+    }));
+
+    res.json({
+      total,
+      new: statusStats.new || 0,
+      investigating: statusStats.under_investigation || 0,
+      reported: statusStats.reported || 0,
+      falsePositive: statusStats.false_positive || 0,
+      confirmed: statusStats.confirmed || 0,
+      statusStats,
+      typeStats,
+      severityStats,
+      recentAlerts,
+      dailyCounts: formattedDailyCounts
+    });
+  } catch (err) {
     console.error('Get alert stats error:', err);
     res.status(500).json({ message: 'Error retrieving alert statistics' });
   }
-}
+};
 export const getUserAlerts=async (req,res)=>{
   try{
   const {userId}=req.params;

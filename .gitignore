@@ -1,6 +1,6 @@
 # Python virtual environment
 backend/ml-env-310/
-venv/
+myenv/
 env/
 .env/
 backend/node_modules/

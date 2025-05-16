@@ -58,7 +58,7 @@ const fetchTransactions = async (
   sortBy = "timestamp",
   sortOrder = "desc"
 ): Promise<TransactionsResponse> => {
-  let url = `/api/transactions/transactions?page=${page}&limit=${limit}&sortBy=${sortBy}&sortOrder=${sortOrder}`;
+  let url = `http://localhost:5000/api/transactions?page=${page}&limit=${limit}&sortBy=${sortBy}&sortOrder=${sortOrder}`;
   
   if (status) url += `&status=${status}`;
   if (startDate) url += `&startDate=${startDate}`;
@@ -66,19 +66,34 @@ const fetchTransactions = async (
   if (minAmount) url += `&minAmount=${minAmount}`;
   if (maxAmount) url += `&maxAmount=${maxAmount}`;
   
-  const response = await fetch(url, {
-    method: "GET",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    credentials: "include",
-  });
+  console.log('Fetching transactions from:', url);
   
-  if (!response.ok) {
-    throw new Error("Failed to fetch transactions");
+  try {
+    const response = await fetch(url, {
+      method: "GET",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      credentials: "include",
+    });
+    
+    if (response.status === 401) {
+      throw new Error("Please log in to view transactions");
+    }
+    
+    if (!response.ok) {
+      const errorData = await response.text();
+      console.error('Server response:', response.status, errorData);
+      throw new Error(`Failed to fetch transactions: ${response.status} ${errorData}`);
+    }
+    
+    const data = await response.json();
+    console.log('Received transactions:', data);
+    return data;
+  } catch (error) {
+    console.error('Error fetching transactions:', error);
+    throw error;
   }
-  
-  return response.json();
 };
 
 const TransactionsList = () => {

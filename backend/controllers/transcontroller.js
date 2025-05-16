@@ -24,7 +24,7 @@ export const getTransactions=async(req,res)=>{
       const sort = {};
       sort[sortBy] = sortOrder === 'asc' ? 1 : -1;
       const user = await User.findById(req.user.id);
-      if(user.role==="user"){
+      if(user.role==="client"){
        filter.$or=[
         {senderId:user._id},
         {receiverId:user._id}
@@ -133,6 +133,7 @@ export const createTransaction=async(req,res)=>{
       return res.status(403).json({ message: 'Receiver must complete KYC verification before receiving transactions' });
     }
     const newTransaction = new Transaction({
+      transactionId: `TX${Date.now()}${Math.random().toString(36).substr(2, 9)}`,
       senderId,
       receiverId,
       amount,
@@ -258,18 +259,37 @@ export const getUserTransactions = async (req,res) => {
 }
 
 export const getTransactionStats = async (req,res) => {
-  try{
-    const totalTransactions = await Transaction.countDocuments();
+  try {
+    console.log('Starting transaction stats calculation...');
+    
+    // Get total transactions count
+    console.log('Counting total transactions...');
+    let totalTransactions;
+    try {
+      totalTransactions = await Transaction.countDocuments();
+      console.log('Total transactions:', totalTransactions);
+    } catch (err) {
+      console.error('Error counting total transactions:', err);
+      throw new Error(`Failed to count total transactions: ${err.message}`);
+    }
     
     // Get count by status
-    const statusCounts = await Transaction.aggregate([
-      {
-        $group: {
-          _id: '$status',
-          count: { $sum: 1 }
+    console.log('Calculating status distribution...');
+    let statusCounts;
+    try {
+      statusCounts = await Transaction.aggregate([
+        {
+          $group: {
+            _id: '$status',
+            count: { $sum: 1 }
+          }
         }
-      }
-    ]);
+      ]);
+      console.log('Status counts:', statusCounts);
+    } catch (err) {
+      console.error('Error calculating status distribution:', err);
+      throw new Error(`Failed to calculate status distribution: ${err.message}`);
+    }
     
     const statusStats = statusCounts.reduce((acc, curr) => {
       acc[curr._id] = curr.count;
@@ -277,18 +297,26 @@ export const getTransactionStats = async (req,res) => {
     }, {});
     
     // Get risk distribution
-    const riskDistribution = await Transaction.aggregate([
-      {
-        $bucket: {
-          groupBy: "$riskScore",
-          boundaries: [0, 0.3, 0.6, 0.8, 1.01],
-          default: "Other",
-          output: {
-            count: { $sum: 1 }
+    console.log('Calculating risk distribution...');
+    let riskDistribution;
+    try {
+      riskDistribution = await Transaction.aggregate([
+        {
+          $bucket: {
+            groupBy: "$riskScore",
+            boundaries: [0, 0.3, 0.6, 0.8, 1.01],
+            default: "Other",
+            output: {
+              count: { $sum: 1 }
+            }
           }
         }
-      }
-    ]);
+      ]);
+      console.log('Risk distribution:', riskDistribution);
+    } catch (err) {
+      console.error('Error calculating risk distribution:', err);
+      throw new Error(`Failed to calculate risk distribution: ${err.message}`);
+    }
     
     const formattedRiskDistribution = [
       { name: 'Low Risk (0-0.3)', count: (riskDistribution[0] || { count: 0 }).count },
@@ -298,33 +326,41 @@ export const getTransactionStats = async (req,res) => {
     ];
     
     // Get transaction volume by day (last 30 days)
+    console.log('Calculating daily volume...');
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-    const dailyVolume = await Transaction.aggregate([
-      {
-        $match: {
-          timestamp: { $gte: thirtyDaysAgo }
+    let dailyVolume;
+    try {
+      dailyVolume = await Transaction.aggregate([
+        {
+          $match: {
+            timestamp: { $gte: thirtyDaysAgo }
+          }
+        },
+        {
+          $group: {
+            _id: {
+              year: { $year: '$timestamp' },
+              month: { $month: '$timestamp' },
+              day: { $dayOfMonth: '$timestamp' }
+            },
+            count: { $sum: 1 },
+            totalAmount: { $sum: '$amount' }
+          }
+        },
+        {
+          $sort: {
+            '_id.year': 1,
+            '_id.month': 1,
+            '_id.day': 1
+          }
         }
-      },
-      {
-        $group: {
-          _id: {
-            year: { $year: '$timestamp' },
-            month: { $month: '$timestamp' },
-            day: { $dayOfMonth: '$timestamp' }
-          },
-          count: { $sum: 1 },
-          totalAmount: { $sum: '$amount' }
-        }
-      },
-      {
-        $sort: {
-          '_id.year': 1,
-          '_id.month': 1,
-          '_id.day': 1
-        }
-      }
-    ]);
+      ]);
+      console.log('Daily volume calculated');
+    } catch (err) {
+      console.error('Error calculating daily volume:', err);
+      throw new Error(`Failed to calculate daily volume: ${err.message}`);
+    }
     
     // Format daily volume for chart
     const formattedDailyVolume = dailyVolume.map(item => ({
@@ -333,15 +369,24 @@ export const getTransactionStats = async (req,res) => {
       amount: item.totalAmount
     }));
     
+    console.log('Sending response...');
     res.json({
       totalTransactions,
       statusStats,
       riskDistribution: formattedRiskDistribution,
       dailyVolume: formattedDailyVolume
     });
-  }catch(err){
+  } catch (err) {
     console.error('Get transaction stats error:', err);
-    res.status(500).json({ message: 'Error retrieving transaction stats' }); 
+    console.error('Error details:', {
+      message: err.message,
+      stack: err.stack,
+      name: err.name
+    });
+    res.status(500).json({ 
+      message: 'Error retrieving transaction stats',
+      error: process.env.NODE_ENV === 'development' ? err.message : undefined
+    }); 
   }
 }
 

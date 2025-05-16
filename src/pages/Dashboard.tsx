@@ -16,7 +16,25 @@ import {
   PieChart,
   Pie,
   Cell,
+  Legend,
 } from "recharts";
+
+interface AlertStats {
+  total: number;
+  new: number;
+  investigating: number;
+  reported: number;
+  falsePositive: number;
+  confirmed: number;
+  statusStats: Record<string, number>;
+  typeStats: Record<string, number>;
+  severityStats: Record<string, number>;
+  recentAlerts: number;
+  dailyCounts: Array<{
+    date: string;
+    count: number;
+  }>;
+}
 
 const Dashboard = () => {
   const { user } = useAuth();
@@ -30,6 +48,15 @@ const Dashboard = () => {
   const { data: alerts, isLoading: alertsLoading } = useQuery({
     queryKey: ["alerts"],
     queryFn: () => alertsAPI.getAlerts({ limit: 100 }),
+    enabled: isAdminOrCompliance,
+  });
+
+  const { data: alertStats, isLoading: alertStatsLoading } = useQuery<AlertStats>({
+    queryKey: ["alertStats"],
+    queryFn: async () => {
+      const response = await alertsAPI.getAlertStats();
+      return response.data;
+    },
     enabled: isAdminOrCompliance,
   });
 
@@ -57,20 +84,25 @@ const Dashboard = () => {
   };
 
   const getAlertDistribution = () => {
-    if (!alerts?.data?.alerts) return [];
+    if (!alertStats?.severityStats) return [];
     
-    const distribution = alerts.data.alerts.reduce((acc, alert) => {
-      acc[alert.severity] = (acc[alert.severity] || 0) + 1;
-      return acc;
-    }, {});
-
-    return Object.entries(distribution).map(([severity, count]) => ({
-      name: severity,
-      value: count,
-    }));
+    // Map severity levels to consistent order and format
+    const severityOrder = ['low', 'medium', 'high', 'critical'];
+    return severityOrder
+      .map(severity => ({
+        name: severity.charAt(0).toUpperCase() + severity.slice(1),
+        value: alertStats.severityStats[severity] || 0
+      }))
+      .filter(item => item.value > 0); // Only show severities with alerts
   };
 
-  const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042'];
+  // Define colors for each severity level
+  const SEVERITY_COLORS = {
+    low: '#0088FE',      // Blue
+    medium: '#00C49F',   // Green
+    high: '#FFBB28',     // Yellow
+    critical: '#FF8042'  // Orange
+  };
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -84,7 +116,7 @@ const Dashboard = () => {
           {[
             {
               title: "Active Alerts",
-              value: isAdminOrCompliance ? (alerts?.data?.alerts?.filter(a => !a.read).length || 0) : "N/A",
+              value: isAdminOrCompliance ? (alertStats?.new || 0) : "N/A",
               icon: <AlertCircle className="h-8 w-8 text-amber-500" />,
               change: isAdminOrCompliance ? "+12%" : "N/A",
             },
@@ -154,11 +186,27 @@ const Dashboard = () => {
                       dataKey="value"
                       label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
                     >
-                      {getAlertDistribution().map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                      {getAlertDistribution().map((entry) => (
+                        <Cell 
+                          key={`cell-${entry.name}`} 
+                          fill={SEVERITY_COLORS[entry.name.toLowerCase()]} 
+                        />
                       ))}
                     </Pie>
-                    <Tooltip />
+                    <Tooltip 
+                      formatter={(value, name) => [`${value} alerts`, name]}
+                      contentStyle={{
+                        backgroundColor: 'white',
+                        border: '1px solid #ccc',
+                        borderRadius: '4px',
+                        padding: '8px'
+                      }}
+                    />
+                    <Legend 
+                      verticalAlign="bottom" 
+                      height={36}
+                      formatter={(value) => value.charAt(0).toUpperCase() + value.slice(1)}
+                    />
                   </PieChart>
                 </ResponsiveContainer>
               </div>

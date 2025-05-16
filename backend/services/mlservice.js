@@ -78,7 +78,8 @@ class MLService{
             
             // Send features to Python service
             const response = await axios.post(`${this.pythonServiceUrl}/predict`, {
-                features: features.anomalyFeatures.concat(features.riskFeatures)
+                features: features.anomalyFeatures.concat(features.riskFeatures),
+                transactionId: transaction._id
             });
 
             const { anomalyScore, riskScore, requiresReview } = response.data;
@@ -203,62 +204,53 @@ class MLService{
     return true;
     }
     async generateAlert(transaction, anomalyScore, riskScore){
-      let alertType = 'unusual_pattern';
-      if (transaction.amount > 10000) {
-        alertType = 'large_transaction';
+      try {
+        let alertType = 'unusual_pattern';
+        if (transaction.amount > 10000) {
+          alertType = 'large_transaction';
+        }
+        let severity = 'low';
+        if (riskScore > 0.8) {
+          severity = 'critical';
+        } else if (riskScore > 0.7) {
+          severity = 'high';
+        } else if (riskScore > 0.6) {
+          severity = 'medium';
+        }
+
+        const alert = new Alert({
+          transactionId: transaction._id,
+          userId: transaction.senderId,
+          alertType,
+          severity,
+          description: `Suspicious transaction detected with anomaly score ${anomalyScore.toFixed(2)} and risk score ${riskScore.toFixed(2)}`,
+          mlConfidence: Math.max(anomalyScore, riskScore),
+          status: 'new'
+        });
+
+        await alert.save();
+        console.log('Alert created successfully:', alert._id);
+        return alert;
+      } catch (error) {
+        console.error('Error creating alert:', error);
+        throw error;
       }
-      let severity = 'low';
-      if (riskScore > 0.8) {
-        severity = 'critical';
-      } else if (riskScore > 0.7) {
-        severity = 'high';
-      } else if (riskScore > 0.6) {
-        severity = 'medium';
-      }
-    const alert=new Alert({
-      transactionId: transaction._id,
-      userId: transaction.senderId,
-      alertType,
-      severity,
-      description: `Suspicious transaction detected with anomaly score ${anomalyScore.toFixed(2)} and risk score ${riskScore.toFixed(2)}`,
-      mlConfidence: Math.max(anomalyScore, riskScore)
-    })  
-      await alert.save();
-      return alert;
     }
     ruleBasedAnalysis(transaction) {
-      // Simple rule-based analysis as fallback
-      let anomalyScore = 0;
-      let riskScore = 0;
-      
-      // Check for large amounts
-      if (transaction.amount > 10000) {
-        anomalyScore += 0.7;
-        riskScore += 0.5;
-      } else if (transaction.amount > 5000) {
-        anomalyScore += 0.4;
-        riskScore += 0.3;
+      // Simple rule-based analysis when ML is not ready
+      const amount = transaction.amount;
+      const riskScore = amount > 10000 ? 0.8 : amount > 5000 ? 0.6 : 0.3;
+      const anomalyScore = amount > 10000 ? 0.9 : amount > 5000 ? 0.7 : 0.4;
+      const requiresReview = amount > 5000;
+
+      if (requiresReview) {
+        this.generateAlert(transaction, anomalyScore, riskScore).catch(console.error);
       }
-      
-      // Check time of day (late night transactions may be suspicious)
-      const hour = new Date(transaction.timestamp).getHours();
-      if (hour < 6 || hour > 23) {
-        anomalyScore += 0.2;
-        riskScore += 0.1;
-      }
-      
-      // Apply some randomness to simulate ML behavior
-      anomalyScore += Math.random() * 0.1;
-      riskScore += Math.random() * 0.1;
-      
-      // Cap scores at 1.0
-      anomalyScore = Math.min(anomalyScore, 1.0);
-      riskScore = Math.min(riskScore, 1.0);
-      
+
       return {
         anomalyScore,
         riskScore,
-        requiresReview: anomalyScore > 0.7 || riskScore > 0.6
+        requiresReview
       };
     }
     async trainModels(trainingData) {
